@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Verify rule pack frontmatter, byte budgets, and prompt safety
+        run: |
+          node scripts/verify-rules.mjs --format markdown
+          node scripts/verify-rules.mjs --format json | head -n 20
+      - name: Run unit and CLI integration test suite
+        run: node --test tests/*.test.mjs
+      - name: Check CLI error exit codes (1 and 2)
+        run: |
+          TMP_PACK="$(mktemp -d)"
+          trap 'rm -rf "$TMP_PACK"' EXIT
+          mkdir -p "$TMP_PACK/rules"
+          printf -- "---\ndescription: broken\nglobs: []\nalwaysApply: false\n---\n# Bad\n" > "$TMP_PACK/rules/bad.mdc"
+          set +e
+          node scripts/verify-rules.mjs --root "$TMP_PACK" --format json > /dev/null
+          FAIL_EC=$?
+          node scripts/verify-rules.mjs --root "$TMP_PACK/nonexistent" --format json > /dev/null
+          MISSING_EC=$?
+          set -e
+          test "$FAIL_EC" -eq 1
+          test "$MISSING_EC" -eq 2

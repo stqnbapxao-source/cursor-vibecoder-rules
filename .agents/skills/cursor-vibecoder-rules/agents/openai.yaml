@@ -1,0 +1,13 @@
+interface:
+  display_name: "Cursor Vibecoder Rules"
+  short_description: "MIT .mdc engineering rules, AGENTS.md/CLAUDE.md snippets, and a zero-dep rule pack validator."
+  default_prompt: "Run node scripts/verify-rules.mjs --format json to validate .mdc frontmatter, byte budgets, and prompt safety."
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "Optional StructMint Remote MCP gateway for post-deploy live browser/font/OCR/audio cloud checks only after explicit user confirmation and maxTotalChargeUsd cap."
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"

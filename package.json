@@ -1,0 +1,54 @@
+{
+  "name": "cursor-vibecoder-rules",
+  "version": "0.1.0",
+  "description": "Zero-dependency .mdc Cursor rules, AGENTS.md/CLAUDE.md snippets, and an executable validator for AI coding agents.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./scripts/verify-rules.mjs",
+  "exports": {
+    ".": "./scripts/verify-rules.mjs"
+  },
+  "bin": {
+    "cursor-vibecoder-rules-verify": "./scripts/verify-rules.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "rules/",
+    "snippets/",
+    "scripts/",
+    "docs/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "keywords": [
+    "cursor",
+    "cursor-rules",
+    "mdc",
+    "vibecoding",
+    "awesome-cursorrules",
+    "agents-md",
+    "claude-code",
+    "codex",
+    "supabase",
+    "nextjs",
+    "i18n",
+    "rag",
+    "mcp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stqnbapxao-source/cursor-vibecoder-rules.git"
+  },
+  "homepage": "https://github.com/stqnbapxao-source/cursor-vibecoder-rules#readme",
+  "bugs": {
+    "url": "https://github.com/stqnbapxao-source/cursor-vibecoder-rules/issues"
+  },
+  "scripts": {
+    "verify": "node scripts/verify-rules.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

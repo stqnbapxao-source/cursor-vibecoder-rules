@@ -1,0 +1,55 @@
+---
+description: "Prevent silent webfont diacritic fallback on vi, pl, tr, ro, and de text by enforcing unicode-range subsets, Next.js font subsets, and NFC normalization."
+globs: ["**/*.css", "**/*.scss", "**/layout.tsx", "**/app/**/font*"]
+alwaysApply: false
+---
+# i18n Webfont & Unicode-Range Safety
+
+Missing glyphs in `@font-face` subsets cause browsers to silently fall back to mismatched system fonts for diacritics (`ă, ơ, ư, ₫` in `vi`; `ł, ś, ź` in `pl`; `ğ, ş, ı` in `tr`; `ă, â, î, ș, ț` in `ro`; `ä, ö, ü, ß` in `de`).
+
+## Guardrails
+1. **Include target `unicode-range` blocks**: Never ship only `U+0000-00FF` when serving Vietnamese, Polish, Turkish, or Romanian copy.
+2. **Declare Next.js `next/font` subsets**: Pass every rendered script (`"latin"`, `"vietnamese"`, `"latin-ext"`) explicitly.
+3. **Normalize NFD to NFC**: Decomposed marks (`a` + `U+0306`) trigger fallback or broken shaping in fonts that only map precomposed glyphs (`U+0103`).
+
+## Bad vs Good
+
+### CSS `@font-face` Subsets
+```css
+/* BAD: Latin Basic only -> vi (ă, ơ, ư, ₫) and pl (ł, ś) silently fall back */
+@font-face {
+  font-family: "BrandSans";
+  src: url("/fonts/brand-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF;
+}
+
+/* GOOD: include Latin-Ext and Vietnamese unicode-range blocks */
+@font-face {
+  font-family: "BrandSans";
+  src: url("/fonts/brand-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169,
+    U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9, U+20AB;
+  font-display: swap;
+}
+```
+
+### Next.js `next/font` & NFC Normalization
+```tsx
+// BAD: omits "vietnamese" and "latin-ext"; NFD text risks combining-mark fallback
+import { Plus_Jakarta_Sans } from "next/font/google";
+const sans = Plus_Jakarta_Sans({ subsets: ["latin"] });
+
+// GOOD: explicit subsets + NFC normalization on CMS/user text
+const sans = Plus_Jakarta_Sans({
+  subsets: ["latin", "latin-ext", "vietnamese"],
+  display: "swap",
+});
+const heading = rawCmsHeading.normalize("NFC");
+```
+
+## Local `$0` Verification & Optional Live Check
+1. Audit local `.woff2`/`.ttf` binaries and `@font-face` CSS offline for `$0`:
+   ```bash
+   uvx font-fallback-audit css styles/fonts.css --locales vi,pl,tr,ro --format markdown
+   ```
+2. Only if verifying rendered Chromium CDP font substitution on a live public HTTPS URL (and user confirms credits), escalate to `structmint/localized-font-fallback-map`.

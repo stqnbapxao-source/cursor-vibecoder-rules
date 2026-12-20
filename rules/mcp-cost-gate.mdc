@@ -1,0 +1,49 @@
+---
+description: "Enforce local-first $0 execution, explicit user confirmation with maxTotalChargeUsd before billed MCP calls, accurate readOnlyHint flags, and env-only tokens."
+globs: ["**/*mcp*.json", "**/.mcp.json", "**/mcp_config.json", "**/config.toml", "**/SKILL.md"]
+alwaysApply: false
+---
+# MCP Cost Gate & Token Hygiene
+
+Remote MCP tools backed by paid cloud compute must never surprise users with silent charges, misleading read-only hints, or committed API credentials.
+
+## Guardrails
+1. **Local `$0` checks first**: Run local linters, static scanners, and CLI tools before proposing any remote paid MCP call.
+2. **Explicit user cost gate**: Before invoking a billed MCP tool, confirm target URLs/files, estimated unit price, and a hard `maxTotalChargeUsd` cap (`0.01` trial default).
+3. **Accurate MCP tool hints**: Never set `readOnlyHint: true` on tools that trigger billed cloud runs; reserve `readOnlyHint: true` strictly for unbilled discovery or read-status calls.
+4. **Environment-only credentials**: Configure `APIFY_TOKEN` via environment references (`bearer_token_env_var = "APIFY_TOKEN"` or secret manager). Never hardcode bearer tokens in configs or skills.
+
+## Bad vs Good
+
+### Codex `config.toml` & Tool Annotations
+```toml
+# BAD: hardcoded token, default 60s timeout, unpinned wildcard tools
+[mcp_servers.cloud_runner]
+url = "https://example.workers.dev/mcp"
+http_headers = { Authorization = "Bearer apify_api_HARDCODED_SECRET" }
+```
+
+```toml
+# GOOD: token injected from APIFY_TOKEN env var, 180s timeout, explicit allowlist
+[mcp_servers.structmint]
+url = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"
+bearer_token_env_var = "APIFY_TOKEN"
+tool_timeout_sec = 180
+enabled_tools = [
+  "structmint_catalog_preview",
+  "structmint_read_run",
+  "structmint_localized_font_fallback_map",
+]
+```
+
+```json
+{
+  "bad_billed_tool": {
+    "annotations": { "readOnlyHint": true }
+  },
+  "good_billed_tool": {
+    "annotations": { "readOnlyHint": false, "openWorldHint": true },
+    "defaultMaxTotalChargeUsd": 0.01
+  }
+}
+```

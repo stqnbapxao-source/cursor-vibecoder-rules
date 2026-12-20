@@ -1,0 +1,44 @@
+---
+description: "Preserve [HH:MM:SS] timestamps and speaker turns across podcast RAG chunks, validate direct audio RSS enclosures, and reject SSRF private IP targets."
+globs: ["**/*.srt", "**/*.vtt", "**/rag/**/*", "**/ingest/**/*", "**/podcast/**/*"]
+alwaysApply: false
+---
+# Podcast RAG Timestamp & RSS Safety
+
+Transcript RAG pipelines break citation trust when fixed-character splitters strip `[HH:MM:SS]` cues or merge speaker turns, and RSS ingestors risk SSRF or broken audio fetches if `<enclosure>` URLs are not verified.
+
+## Guardrails
+1. **Preserve timestamps & speaker turns**: Never split across cue boundaries without retaining `start` (`[HH:MM:SS]`), `end` (`[HH:MM:SS]`), and `speaker` metadata on every chunk.
+2. **Validate RSS `<enclosure>` audio targets**: Require `https://` URLs with direct audio MIME types (`audio/mpeg`, `audio/mp4`, `audio/aac`, `audio/ogg`, `audio/wav`, `audio/flac`); reject `text/html` landing pages, `blob:`, and `data:`.
+3. **Block SSRF targets**: Before fetching RSS or enclosure URLs, resolve DNS and reject loopback, link-local, metadata (`169.254.169.254`), and private ranges (`10/8`, `172.16/12`, `192.168/16`, `127/8`, `::1`, `fc00::/7`).
+
+## Bad vs Good
+
+### Transcript Chunking & Enclosure Validation
+```python
+# BAD: destroys [HH:MM:SS] timestamps, merges speakers, fetches unvalidated URLs
+chunks = [raw_vtt[i : i + 1000] for i in range(0, len(raw_vtt), 1000)]
+audio_bytes = requests.get(enclosure_url, timeout=10).content
+
+# GOOD: keep cue boundaries + speaker/timestamp metadata; validate HTTPS + non-private IP
+import ipaddress, socket
+from urllib.parse import urlparse
+
+def validate_audio_url(url: str, mime: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("Require HTTPS enclosure URL")
+    if not mime.lower().startswith("audio/"):
+        raise ValueError(f"Expected direct audio/* MIME, got {mime}")
+    for info in socket.getaddrinfo(parsed.hostname, None):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise ValueError(f"Blocked non-public IP: {ip}")
+```
+
+## Local `$0` Verification & Optional Cloud Fallback
+1. Run offline RSS preflight and speaker-safe SRT/VTT chunking locally for `$0`:
+   ```bash
+   uvx podcast-rag-chunker chunk episode.vtt --format jsonl
+   ```
+2. Only when an episode has no local transcript/captions and user confirms credits, escalate to `structmint/audio-podcast-transcriber`.

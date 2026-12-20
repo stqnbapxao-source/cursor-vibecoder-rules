@@ -1,0 +1,65 @@
+---
+description: "Prevent Next.js SSR/client hydration mismatches, invalid HTML nesting, CLS from unsized images, and non-semantic clickable elements."
+globs: ["**/*.tsx", "**/*.jsx", "**/next.config.*"]
+alwaysApply: false
+---
+# Next.js Hydration, HTML Nesting & CLS Safety
+
+Server-rendered HTML must match the client's first hydration pass byte-for-byte, respect HTML content models, size images to avoid Cumulative Layout Shift (CLS), and use native interactive controls.
+
+## Guardrails
+1. **Keep render deterministic**: Never read `window`, `localStorage`, `sessionStorage`, `document`, `Date.now()`, or `Math.random()` directly during component render.
+2. **Avoid invalid HTML nesting**: Never nest `<p>` inside `<p>`, `<div>` inside `<p>`, `<button>` inside `<button>`, or `<a>` inside `<a>`.
+3. **Prevent CLS on images**: Always set explicit `width` and `height` (or `next/image` `fill` in a sized container) and a meaningful `alt`.
+4. **Use semantic controls**: Replace clickable `<div onClick>` / `<span onClick>` with `<button type="button">` or `<a href>`.
+
+## Bad vs Good
+
+### Client-Only State & Interactive Markup
+```tsx
+// BAD: hydration mismatch + invalid nesting + unsized img + non-semantic div click
+export function PromoCard() {
+  const dark = window.localStorage.getItem("theme") === "dark";
+  const id = Math.random().toString(36).slice(2);
+  return (
+    <p>
+      <div onClick={() => openModal(id)} className={dark ? "bg-black" : "bg-white"}>
+        <img src="/hero.png" />
+        <p>Upgrade plan</p>
+      </div>
+    </p>
+  );
+}
+
+// GOOD: deterministic SSR render, mounted effect, valid nesting, sized img, real button
+import { useEffect, useId, useState } from "react";
+
+export function PromoCard() {
+  const [dark, setDark] = useState(false);
+  const controlId = useId();
+
+  useEffect(() => {
+    setDark(window.localStorage.getItem("theme") === "dark");
+  }, []);
+
+  return (
+    <section aria-labelledby={controlId}>
+      <button
+        id={controlId}
+        type="button"
+        onClick={() => openModal(controlId)}
+        className={dark ? "bg-black" : "bg-white"}
+      >
+        <img src="/hero.png" alt="Plan upgrade preview" width={640} height={360} />
+        <span>Upgrade plan</span>
+      </button>
+    </section>
+  );
+}
+```
+
+## Local `$0` Verification
+Run static hydration, JSX accessibility, and Next.js config checks offline:
+```bash
+npx vibecode-launch-preflight . --format markdown
+```

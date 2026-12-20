@@ -1,0 +1,47 @@
+---
+description: "Preserve leading-zero SKUs and ZIP codes, prevent IEEE-754 float truncation on 16+ digit IDs, and neutralize spreadsheet formula CSV injection."
+globs: ["**/*.csv", "**/*.tsv", "**/*.py", "**/*.ts", "**/*.js"]
+alwaysApply: false
+---
+# CSV & Tabular ID Safety
+
+Keep identifiers (`sku`, `zip_code`, `postal_code`, `barcode`, `external_id`, `account_id`) as raw strings end-to-end. Numeric coercion silently corrupts `"00105" -> 105` and truncates 16+ digit IDs (`9007199254740993 -> 9007199254740992` above `Number.MAX_SAFE_INTEGER`).
+
+## Guardrails
+1. **Read columns as strings**: Pass `dtype=str, keep_default_na=False` in Pandas or use `csv.DictReader` / `csv-parse` without auto-casting ID columns.
+2. **Preserve 16+ digit IDs**: Never parse external IDs, barcodes, or snowflake IDs with `Number()`, `parseInt()`, `float()`, or Excel general number format (`1.23E+15`).
+3. **Neutralize CSV formula injection**: When exporting untrusted text to spreadsheet-opened CSVs, prefix cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` with `'`.
+
+## Bad vs Good
+
+### Python (Pandas / CSV)
+```python
+# BAD: strips "00105" -> 105, truncates 16+ digit IDs, turns "NA" into NaN
+df = pd.read_csv("catalog.csv")
+
+# GOOD: preserve exact leading zeros and 16+ digit string identifiers
+df = pd.read_csv("catalog.csv", dtype=str, keep_default_na=False)
+```
+
+### TypeScript / JavaScript (Parsing & Safe Export)
+```ts
+// BAD: drops leading zeros and corrupts 9007199254740993 -> 9007199254740992
+const sku = String(Number(row.sku));
+const externalId = parseInt(row.external_id, 10);
+
+// GOOD: keep identifiers as raw trimmed strings; escape formula prefixes for Excel
+const sku = row.sku.trim();
+const externalId = row.external_id.trim();
+
+export function sanitizeCsvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+```
+
+## Local `$0` Verification
+Run a local offline QA check before shipping catalog or lead-list changes:
+```bash
+uvx csv-sku-guard audit catalog.csv --key sku --format json
+uvx csv-sku-guard diff before.csv after.csv --key line_id --format markdown
+```
