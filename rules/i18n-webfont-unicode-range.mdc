@@ -5,10 +5,10 @@ alwaysApply: false
 ---
 # i18n Webfont & Unicode-Range Safety
 
-Missing glyph coverage in `@font-face` subsets causes browsers to silently fall back to mismatched system fonts for diacritics (`ă, ơ, ư, ₫` in `vi`; `ł, ś, ź` in `pl`; `ğ, ş, ı` in `tr`; `ă, â, î, ș, ț` in `ro`; `ä, ö, ü, ß` in `de`).
+Missing glyph coverage in `@font-face` subsets causes browsers to silently fall back to mismatched system fonts for diacritics (`ă, ơ, ư, ₫` in `vi`; `ł, ś, ź` in `pl`; `ğ, ş, ı` in `tr`; `ă, â, î, ș, ț` in `ro`; `ä, ö, ü, ß, ẞ` in `de`).
 
 ## Guardrails
-1. **Include complementary `unicode-range` blocks**: Never ship `U+0000-00FF` alone; serve matching `latin`, `latin-ext`, and script-specific faces whose `.woff2` files actually contain all declared glyphs.
+1. **Include complementary `unicode-range` blocks**: Never ship `U+0000-00FF` alone; serve complementary `latin`, `latin-ext`, and script-specific faces so the combined `.woff2` binaries cover every code point required by your localized text (split subsets may validly supply a glyph like `U+0131` from another face rather than duplicating every declared code point).
 2. **Use `next/font` correctly**:
    - In `next/font/google`, `subsets` controls **preloading** (not glyph coverage); select a Google font whose binaries contain your target scripts and pass only subsets that font supports (`Plus_Jakarta_Sans` supports `vietnamese`, whereas `ABeeZee` does not).
    - **`next/font/local` (`localFont`) does not accept `subsets`** (`TypeScript` error); verify glyph `cmap` coverage in the supplied `.woff2`/`.ttf` files directly.
@@ -25,7 +25,7 @@ Missing glyph coverage in `@font-face` subsets causes browsers to silently fall 
   unicode-range: U+0000-00FF;
 }
 
-/* GOOD: complementary faces whose WOFF2 files include each range's glyphs */
+/* GOOD: complementary faces whose combined WOFF2 binaries cover localized text */
 @font-face {
   font-family: "BrandSans";
   src: url("/fonts/brand-latin.woff2") format("woff2");
@@ -35,7 +35,7 @@ Missing glyph coverage in `@font-face` subsets causes browsers to silently fall 
 @font-face {
   font-family: "BrandSans";
   src: url("/fonts/brand-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-024F;
+  unicode-range: U+0100-024F, U+1E9E;
   font-display: swap;
 }
 @font-face {
