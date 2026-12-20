@@ -8,7 +8,7 @@ alwaysApply: false
 Missing glyph coverage in `@font-face` subsets causes browsers to silently fall back to mismatched system fonts for diacritics (`ă, ơ, ư, ₫` in `vi`; `ł, ś, ź` in `pl`; `ğ, ş, ı` in `tr`; `ă, â, î, ș, ț` in `ro`; `ä, ö, ü, ß, ẞ` in `de`).
 
 ## Guardrails
-1. **Include complementary `unicode-range` blocks**: Never ship `U+0000-00FF` alone; serve complementary `latin`, `latin-ext`, and script-specific faces so the combined `.woff2` binaries cover every code point required by your localized text (split subsets may validly supply a glyph like `U+0131` from another face rather than duplicating every declared code point).
+1. **Include complementary `unicode-range` blocks**: Never ship `U+0000-00FF` alone; serve complementary `latin`, `latin-ext`, and script-specific faces so the union of each face's effective coverage (`unicode-range` intersected with its `.woff2` `cmap`) covers every code point required by your localized text (a glyph in a binary is ignored if that face's `unicode-range` excludes it).
 2. **Use `next/font` correctly**:
    - In `next/font/google`, `subsets` controls **preloading** (not glyph coverage); select a Google font whose binaries contain your target scripts and pass only subsets that font supports (`Plus_Jakarta_Sans` supports `vietnamese`, whereas `ABeeZee` does not).
    - **`next/font/local` (`localFont`) does not accept `subsets`** (`TypeScript` error); verify glyph `cmap` coverage in the supplied `.woff2`/`.ttf` files directly.
@@ -25,7 +25,7 @@ Missing glyph coverage in `@font-face` subsets causes browsers to silently fall 
   unicode-range: U+0000-00FF;
 }
 
-/* GOOD: complementary faces whose combined WOFF2 binaries cover localized text */
+/* GOOD: union of each face's (unicode-range intersected with WOFF2 cmap) covers localized text */
 @font-face {
   font-family: "BrandSans";
   src: url("/fonts/brand-latin.woff2") format("woff2");
