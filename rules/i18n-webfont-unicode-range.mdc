@@ -1,15 +1,17 @@
 ---
-description: "Prevent silent webfont diacritic fallback on vi, pl, tr, ro, and de text by enforcing unicode-range subsets, Next.js font subsets, and NFC normalization."
+description: "Prevent silent webfont diacritic fallback on vi, pl, tr, ro, and de text by enforcing complementary unicode-range blocks, valid next/font preload subsets, glyph coverage verification, and NFC normalization."
 globs: ["**/*.css", "**/*.scss", "**/layout.tsx", "**/app/**/font*"]
 alwaysApply: false
 ---
 # i18n Webfont & Unicode-Range Safety
 
-Missing glyphs in `@font-face` subsets cause browsers to silently fall back to mismatched system fonts for diacritics (`ă, ơ, ư, ₫` in `vi`; `ł, ś, ź` in `pl`; `ğ, ş, ı` in `tr`; `ă, â, î, ș, ț` in `ro`; `ä, ö, ü, ß` in `de`).
+Missing glyph coverage in `@font-face` subsets causes browsers to silently fall back to mismatched system fonts for diacritics (`ă, ơ, ư, ₫` in `vi`; `ł, ś, ź` in `pl`; `ğ, ş, ı` in `tr`; `ă, â, î, ș, ț` in `ro`; `ä, ö, ü, ß` in `de`).
 
 ## Guardrails
-1. **Include target `unicode-range` blocks**: Never ship only `U+0000-00FF` when serving Vietnamese, Polish, Turkish, or Romanian copy.
-2. **Declare Next.js `next/font` subsets**: Pass every rendered script (`"latin"`, `"vietnamese"`, `"latin-ext"`) explicitly.
+1. **Include complementary `unicode-range` blocks**: Never ship `U+0000-00FF` alone; serve matching `latin`, `latin-ext`, and script-specific faces whose `.woff2` files actually contain all declared glyphs.
+2. **Use `next/font` correctly**:
+   - In `next/font/google`, `subsets` controls **preloading** (not glyph coverage); select a Google font whose binaries contain your target scripts and pass only subsets that font supports (`Plus_Jakarta_Sans` supports `vietnamese`, whereas `ABeeZee` does not).
+   - **`next/font/local` (`localFont`) does not accept `subsets`** (`TypeScript` error); verify glyph `cmap` coverage in the supplied `.woff2`/`.ttf` files directly.
 3. **Normalize NFD to NFC**: Decomposed marks (`a` + `U+0306`) trigger fallback or broken shaping in fonts that only map precomposed glyphs (`U+0103`).
 
 ## Bad vs Good
@@ -23,7 +25,19 @@ Missing glyphs in `@font-face` subsets cause browsers to silently fall back to m
   unicode-range: U+0000-00FF;
 }
 
-/* GOOD: include Latin-Ext and Vietnamese unicode-range blocks */
+/* GOOD: complementary faces whose WOFF2 files include each range's glyphs */
+@font-face {
+  font-family: "BrandSans";
+  src: url("/fonts/brand-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF;
+  font-display: swap;
+}
+@font-face {
+  font-family: "BrandSans";
+  src: url("/fonts/brand-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-024F;
+  font-display: swap;
+}
 @font-face {
   font-family: "BrandSans";
   src: url("/fonts/brand-vietnamese.woff2") format("woff2");
@@ -33,13 +47,13 @@ Missing glyphs in `@font-face` subsets cause browsers to silently fall back to m
 }
 ```
 
-### Next.js `next/font` & NFC Normalization
+### Next.js `next/font/google` & NFC Normalization
 ```tsx
-// BAD: omits "vietnamese" and "latin-ext"; NFD text risks combining-mark fallback
+// BAD: omits "vietnamese" / "latin-ext" preloads; NFD text risks combining-mark fallback
 import { Plus_Jakarta_Sans } from "next/font/google";
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"] });
 
-// GOOD: explicit subsets + NFC normalization on CMS/user text
+// GOOD: preload supported subsets (verify glyph coverage independently) + NFC normalize
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext", "vietnamese"],
   display: "swap",
